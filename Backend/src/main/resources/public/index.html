@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Device Trading Platform</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 1200px;
+            margin: 50px auto;
+            padding: 20px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        }
+        h1 {
+            color: white;
+            text-align: center;
+        }
+        .container {
+            display: flex;
+            gap: 30px;
+            flex-wrap: wrap;
+        }
+        .card {
+            background: white;
+            border-radius: 10px;
+            padding: 20px;
+            flex: 1;
+            min-width: 300px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+        }
+        .card h2 {
+            color: #667eea;
+            margin-top: 0;
+        }
+        .product {
+            border-bottom: 1px solid #ddd;
+            padding: 10px 0;
+        }
+        .product h3 {
+            margin: 0;
+            color: #333;
+        }
+        .price {
+            color: #28a745;
+            font-weight: bold;
+            font-size: 1.2em;
+        }
+        button {
+            background: #667eea;
+            color: white;
+            border: none;
+            padding: 10px 15px;
+            border-radius: 5px;
+            cursor: pointer;
+        }
+        button:hover {
+            background: #5a67d8;
+        }
+        input, select {
+            padding: 8px;
+            margin: 5px 0;
+            width: 100%;
+            box-sizing: border-box;
+        }
+        .success {
+            background: #d4edda;
+            color: #155724;
+            padding: 10px;
+            border-radius: 5px;
+            margin-top: 10px;
+        }
+        .error {
+            background: #f8d7da;
+            color: #721c24;
+            padding: 10px;
+            border-radius: 5px;
+            margin-top: 10px;
+        }
+        pre {
+            background: #f4f4f4;
+            padding: 10px;
+            border-radius: 5px;
+            overflow-x: auto;
+        }
+    </style>
+</head>
+<body>
+<h1>📱 Device Trading Platform</h1>
+
+<div class="container">
+    <!-- Products Card -->
+    <div class="card">
+        <h2>📦 Available Devices</h2>
+        <div id="products">Loading...</div>
+    </div>
+
+    <!-- Order Card -->
+    <div class="card">
+        <h2>🛒 Place Order</h2>
+        <label>Buyer:</label>
+        <select id="buyerId">
+            <option value="1">John Seller</option>
+            <option value="2">Jane Buyer</option>
+        </select>
+        <label>Product:</label>
+        <select id="productId">
+            <option value="1">iPhone 14 Pro - $899.99</option>
+            <option value="2">Samsung Galaxy S23 - $699.99</option>
+            <option value="3">MacBook Air - $1199.99</option>
+        </select>
+        <button onclick="placeOrder()">Buy Now</button>
+        <div id="orderResult"></div>
+    </div>
+</div>
+
+<!-- Orders Card -->
+<div class="card" style="margin-top: 20px;">
+    <h2>📋 Order History</h2>
+    <label>Enter User ID:</label>
+    <input type="number" id="userId" placeholder="1 or 2">
+    <button onclick="viewOrders()">View Orders</button>
+    <div id="orders"></div>
+    <pre id="apiLog" style="margin-top: 20px; font-size: 12px;"></pre>
+</div>
+
+<script>
+    const API_URL = 'http://localhost:8081';
+
+    // Load products on page load
+    async function loadProducts() {
+        try {
+            const response = await fetch(API_URL + '/api/products');
+            const products = await response.json();
+            logToScreen('GET /api/products → ' + JSON.stringify(products));
+
+            const productsDiv = document.getElementById('products');
+            if (products.length > 0) {
+                productsDiv.innerHTML = products.map(p => `
+                    <div class="product">
+                        <h3>${p.name}</h3>
+                        <div class="price">$${p.price}</div>
+                        <small>Product ID: ${p.id} | Seller ID: ${p.sellerId}</small>
+                    </div>
+                `).join('');
+            } else {
+                productsDiv.innerHTML = '<p>No products available</p>';
+            }
+        } catch (error) {
+            document.getElementById('products').innerHTML = '<p class="error">Error loading products. Make sure server is running on port 8081</p>';
+            logToScreen('ERROR: ' + error.message);
+        }
+    }
+
+    // Place order
+    async function placeOrder() {
+        const buyerId = document.getElementById('buyerId').value;
+        const productId = document.getElementById('productId').value;
+        const body = JSON.stringify({buyerId: parseInt(buyerId), productId: parseInt(productId)});
+
+        logToScreen('POST /api/orders → ' + body);
+
+        try {
+            const response = await fetch(API_URL + '/api/orders', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: body
+            });
+            const result = await response.json();
+            logToScreen('Response: ' + JSON.stringify(result));
+
+            document.getElementById('orderResult').innerHTML =
+                `<div class="success">✅ ${result.message}<br>Product: ${result.product}<br>Total: $${result.total}</div>`;
+
+            // Clear after 5 seconds
+            setTimeout(() => {
+                document.getElementById('orderResult').innerHTML = '';
+            }, 5000);
+        } catch (error) {
+            document.getElementById('orderResult').innerHTML =
+                `<div class="error">❌ Order failed: ${error.message}</div>`;
+            logToScreen('ERROR: ' + error.message);
+        }
+    }
+
+    // View orders
+    async function viewOrders() {
+        const userId = document.getElementById('userId').value;
+        if (!userId) {
+            alert('Please enter a User ID');
+            return;
+        }
+
+        logToScreen('GET /api/orders/' + userId + ' (Note: This endpoint needs to be implemented)');
+        document.getElementById('orders').innerHTML =
+            '<div class="success">📋 Check your database in pgAdmin to see the orders!</div>';
+    }
+
+    // Log to screen
+    function logToScreen(message) {
+        const logDiv = document.getElementById('apiLog');
+        const timestamp = new Date().toLocaleTimeString();
+        logDiv.innerHTML = `[${timestamp}] ${message}\n` + logDiv.innerHTML;
+    }
+
+    // Initialize
+    loadProducts();
+</script>
+</body>
+</html>

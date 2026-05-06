@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Device Trading Platform</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 1200px;
+            margin: 50px auto;
+            padding: 20px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        }
+        h1 { text-align: center; color: white; }
+        .container {
+            display: flex;
+            gap: 30px;
+            flex-wrap: wrap;
+        }
+        .card {
+            background: white;
+            border-radius: 10px;
+            padding: 20px;
+            flex: 1;
+            min-width: 300px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+        }
+        .card h2 { color: #667eea; margin-top: 0; }
+        .product {
+            border-bottom: 1px solid #ddd;
+            padding: 10px 0;
+        }
+        .price { color: #28a745; font-weight: bold; font-size: 1.2em; }
+        button {
+            background: #667eea;
+            color: white;
+            border: none;
+            padding: 10px 15px;
+            border-radius: 5px;
+            cursor: pointer;
+            margin-top: 10px;
+        }
+        button:hover { background: #5a67d8; }
+        input, select {
+            padding: 8px;
+            margin: 10px 0;
+            width: 100%;
+            box-sizing: border-box;
+        }
+        .success {
+            background: #d4edda;
+            color: #155724;
+            padding: 10px;
+            border-radius: 5px;
+            margin-top: 10px;
+        }
+        .api-log {
+            background: #2d3748;
+            color: #e2e8f0;
+            padding: 10px;
+            border-radius: 5px;
+            font-family: monospace;
+            font-size: 12px;
+            margin-top: 20px;
+            max-height: 150px;
+            overflow-y: auto;
+        }
+    </style>
+</head>
+<body>
+    <h1>📱 Device Trading Platform</h1>
+    
+    <div class="container">
+        <div class="card">
+            <h2>📦 Available Devices</h2>
+            <div id="products">Loading...</div>
+        </div>
+        
+        <div class="card">
+            <h2>🛒 Place Order</h2>
+            <label>Buyer ID:</label>
+            <select id="buyerId">
+                <option value="1">John Seller (ID: 1)</option>
+                <option value="2">Jane Buyer (ID: 2)</option>
+            </select>
+            <label>Product ID:</label>
+            <input type="number" id="productId" placeholder="Enter Product ID">
+            <button onclick="placeOrder()">Buy Now</button>
+            <div id="orderResult"></div>
+        </div>
+        
+        <div class="card">
+            <h2>💰 Sell Device</h2>
+            <label>Product Name:</label>
+            <input type="text" id="productName" placeholder="e.g., iPhone 15 Pro">
+            <label>Price ($):</label>
+            <input type="number" id="productPrice" placeholder="899.99">
+            <label>Your Seller ID:</label>
+            <select id="sellerId">
+                <option value="1">John Seller (ID: 1)</option>
+                <option value="2">Jane Buyer (ID: 2)</option>
+            </select>
+            <button onclick="sellProduct()">List for Sale</button>
+            <div id="sellResult"></div>
+        </div>
+    </div>
+    
+    <div class="card">
+        <h2>📡 API Log</h2>
+        <div id="apiLog" class="api-log">Waiting...</div>
+    </div>
+
+    <script>
+        const API_URL = 'http://localhost:8081';
+        
+        function logMessage(msg) {
+            const log = document.getElementById('apiLog');
+            const time = new Date().toLocaleTimeString();
+            log.innerHTML = `[${time}] ${msg}\n` + log.innerHTML;
+        }
+        
+        async function loadProducts() {
+            try {
+                const response = await fetch(API_URL + '/api/products');
+                const products = await response.json();
+                logMessage('GET /api/products → ' + products.length + ' products');
+                
+                const div = document.getElementById('products');
+                if (products.length > 0) {
+                    div.innerHTML = products.map(p => `
+                        <div class="product">
+                            <strong>${p.name}</strong><br>
+                            <span class="price">$${p.price}</span><br>
+                            <small>ID: ${p.id} | Seller: ${p.sellerId}</small>
+                        </div>
+                    `).join('');
+                } else {
+                    div.innerHTML = '<p>No products available</p>';
+                }
+            } catch (error) {
+                document.getElementById('products').innerHTML = '<p style="color:red">Server offline</p>';
+                logMessage('ERROR: ' + error.message);
+            }
+        }
+        
+        async function placeOrder() {
+            const buyerId = document.getElementById('buyerId').value;
+            const productId = document.getElementById('productId').value;
+            
+            if (!productId) {
+                alert('Enter Product ID');
+                return;
+            }
+            
+            const data = { buyerId: parseInt(buyerId), productId: parseInt(productId) };
+            logMessage('POST /api/orders → ' + JSON.stringify(data));
+            
+            try {
+                const response = await fetch(API_URL + '/api/orders', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(data)
+                });
+                const result = await response.json();
+                logMessage('Response: ' + JSON.stringify(result));
+                document.getElementById('orderResult').innerHTML = 
+                    `<div class="success">✅ ${result.message}<br>Product: ${result.product}<br>Total: $${result.total}</div>`;
+                setTimeout(() => document.getElementById('orderResult').innerHTML = '', 3000);
+                loadProducts();
+            } catch (error) {
+                logMessage('ERROR: ' + error.message);
+            }
+        }
+        
+        async function sellProduct() {
+            const name = document.getElementById('productName').value;
+            const price = parseFloat(document.getElementById('productPrice').value);
+            const sellerId = parseInt(document.getElementById('sellerId').value);
+            
+            if (!name || !price) {
+                alert('Enter product name and price');
+                return;
+            }
+            
+            const data = { name, price, sellerId };
+            logMessage('POST /api/products → ' + JSON.stringify(data));
+            
+            try {
+                const response = await fetch(API_URL + '/api/products', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(data)
+                });
+                const result = await response.json();
+                logMessage('Response: ' + JSON.stringify(result));
+                document.getElementById('sellResult').innerHTML = 
+                    `<div class="success">✅ ${result.message}</div>`;
+                document.getElementById('productName').value = '';
+                document.getElementById('productPrice').value = '';
+                setTimeout(() => document.getElementById('sellResult').innerHTML = '', 3000);
+                loadProducts();
+            } catch (error) {
+                logMessage('ERROR: ' + error.message);
+            }
+        }
+        
+        loadProducts();
+        setInterval(loadProducts, 10000);
+    </script>
+</body>
+</html>
